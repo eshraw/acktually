@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Acktually",
+  "version": "0.1.0",
+  "description": "Explains why each file in a pull request resolves the problem, using your local Claude Code or Codex.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "content_security_policy": { "extension_pages": "script-src 'self'" },
+  "minimum_chrome_version": "121",
+  "browser_specific_settings": { "gecko": { "id": "acktually@local", "strict_min_version": "127.0" } },
+  "content_scripts": [
+    { "matches": ["https://github.com/*"], "js": ["markdown.js", "content.js"], "run_at": "document_idle" }
+  ],
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}
