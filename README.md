@@ -18,7 +18,7 @@ You need:
 
 - macOS or Linux, with Node 20 or later and `git`
 - the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`
-- Claude Code or Codex, up to date and signed in
+- Claude Code (up to date) or Codex (0.122 or later), signed in
 - Chrome 121 or later, or Firefox 127 or later
 
 **1. Start the helper** and leave it running. It prints a token.
