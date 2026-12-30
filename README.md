@@ -6,10 +6,12 @@ This is a light prototype for personal use.
 
 ## Set up
 
-You need macOS or Linux, Node 20 or later, `git`, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), Chrome, and at least one of Claude Code or Codex, up to date and signed in.
+You need macOS or Linux, Node 20 or later, `git`, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), Chrome 121 or later or Firefox 127 or later, and at least one of Claude Code or Codex, up to date and signed in.
 
 1. In this folder, run `npm start` and leave it running. It prints a token.
-2. In Chrome, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `extension` folder.
+2. Load the extension:
+   - **Chrome:** open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `extension` folder.
+   - **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it closes, so load it again after a restart. Installing it permanently needs a copy signed by Mozilla.
 3. Paste the token into the options page that opens.
 4. Open a pull request's **Files changed** tab and click **Explain** on a file.
 
