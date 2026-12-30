@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { checkInstalled, parseCodex } from '../helper/agents.mjs';
-import { closingIssues, parsePr, prDiff, prepareWorktree } from '../helper/github.mjs';
+import { closingIssues, diffBetween, parsePr, prDiff, prepareWorktree } from '../helper/github.mjs';
 import { Reviews } from '../helper/review.mjs';
 import { createServer } from '../helper/server.mjs';
 
@@ -147,10 +147,10 @@ test('reads Codex events', () => {
   assert.throws(() => parseCodex({ code: 1, stdout: failed, stderr: '' }), /no quota/);
 });
 
-test('checks out the PR head, follows new commits and leaves the source alone', async (t) => {
+for (const format of ['sha1', 'sha256']) test(`checks out the PR head, follows new commits and leaves the source alone (${format})`, async (t) => {
   const base = tmp();
   const src = path.join(base, 'me', 'app');
-  execFileSync('git', ['init', '-q', '-b', 'main', src]);
+  execFileSync('git', ['init', '-q', '-b', 'main', `--object-format=${format}`, src]);
   const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: src, encoding: 'utf8' }).trim();
   const commit = (text) => {
     writeFileSync(path.join(src, 'a.txt'), text);
@@ -170,10 +170,17 @@ test('checks out the PR head, follows new commits and leaves the source alone', 
   const tree = await prepareWorktree(home, parsePr(PR), info);
   assert.equal(readFileSync(path.join(tree, 'a.txt'), 'utf8'), 'two\n');
   assert.match(await prDiff(tree, info, 'a.txt'), /-one\n\+two/);
+  const old = info.head;
   info.head = commit('three\n');
   g('update-ref', 'refs/pull/7/head', 'HEAD');
   await prepareWorktree(home, parsePr(PR), info);
   assert.equal(readFileSync(path.join(tree, 'a.txt'), 'utf8'), 'three\n');
+  assert.match(await diffBetween(tree, old, info.head), /-two\n\+three/);
+
+  // Two PRs of one repository at once, and no partial clone that would fetch files one by one later.
+  const trees = await Promise.all(['me/app/8', 'me/app/9'].map((p) => prepareWorktree(home, parsePr(p), info)));
+  for (const t of trees) assert.equal(readFileSync(path.join(t, 'a.txt'), 'utf8'), 'three\n');
+  assert.doesNotMatch(readFileSync(path.join(home, 'code', 'me__app.git', 'config'), 'utf8'), /promisor|partialclone/i);
   assert.ok(existsSync(src));
 });
 
