@@ -17,7 +17,9 @@ export function parsePr(text) {
 
 export async function fetchPr({ owner, repo, number }) {
   const p = await api(`repos/${owner}/${repo}/pulls/${number}`);
-  return { title: p.title, body: p.body ?? '', head: p.head.sha, base: p.base.sha };
+  // GitHub shows a PR's diff from the point where its branch left the base.
+  const compared = await api(`repos/${owner}/${repo}/compare/${p.base.sha}...${p.head.sha}?per_page=1`);
+  return { title: p.title, body: p.body ?? '', head: p.head.sha, base: compared.merge_base_commit.sha };
 }
 
 /** Issues that the PR text says it closes, such as "Fixes #12" or "closes org/repo#12". */
@@ -44,27 +46,38 @@ export async function fetchIssues(pr, info) {
   );
 }
 
+const busy = new Map();
+
 /** Check out the PR's head in our own copy, so your own working copies are never touched. */
-export async function prepareWorktree(home, pr, info) {
-  const clone = path.join(home, 'repos', `${pr.owner}__${pr.repo}`.toLowerCase());
-  const tree = path.join(home, 'worktrees', pr.key);
-  if (!existsSync(path.join(clone, 'HEAD'))) {
-    await mkdir(path.dirname(clone), { recursive: true });
-    const base = process.env.ACKTUALLY_GIT_BASE ?? 'https://github.com';
-    await git(['clone', '--quiet', '--bare', '--filter=blob:none', `${base}/${pr.owner}/${pr.repo}`, clone]);
-  }
-  await git(['fetch', '--quiet', 'origin', `refs/pull/${pr.number}/head`, info.base], clone);
+export function prepareWorktree(home, pr, info) {
+  const store = path.join(home, 'code', `${pr.owner}__${pr.repo}.git`.toLowerCase());
+  // PRs of one repository share a store, and git locks it while fetching.
+  const turn = (busy.get(store) ?? Promise.resolve()).then(() => checkOut(home, store, pr, info));
+  busy.set(store, turn.catch(() => {}));
+  return turn;
+}
+
+async function checkOut(home, store, pr, info) {
+  const tree = path.join(home, 'checkouts', pr.key);
+  const url = `${process.env.ACKTUALLY_GIT_BASE ?? 'https://github.com'}/${pr.owner}/${pr.repo}`;
+  await mkdir(store, { recursive: true });
+  // Newer repositories may use SHA-256 ids, which are longer. Harmless when the store exists already.
+  await git(['init', '--quiet', '--bare', `--object-format=${info.head.length === 64 ? 'sha256' : 'sha1'}`], store);
+  // Only two snapshots are needed: before and after the PR. Asking for whole commits
+  // keeps the request tiny. A partial clone would ask for every file by id, and git
+  // streams a request that large, so it cannot repeat it when GitHub wants a login.
+  await git(['fetch', '--quiet', '--no-tags', '--depth=1', url, info.base, info.head], store);
   if (existsSync(path.join(tree, '.git'))) {
     await git(['checkout', '--quiet', '--force', '--detach', info.head], tree);
   } else {
-    await git(['worktree', 'prune'], clone);
-    await git(['worktree', 'add', '--quiet', '--force', '--detach', tree, info.head], clone);
+    await git(['worktree', 'prune'], store);
+    await git(['worktree', 'add', '--quiet', '--force', '--detach', tree, info.head], store);
   }
   return tree;
 }
 
 const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '--no-color'];
 export const prDiff = (tree, info, file) =>
-  git([...DIFF, `${info.base}...${info.head}`, ...(file ? ['--', `:(literal)${file}`] : [])], tree);
-export const prStat = (tree, info) => git([...DIFF, '--stat=200', `${info.base}...${info.head}`], tree);
+  git([...DIFF, info.base, info.head, ...(file ? ['--', `:(literal)${file}`] : [])], tree);
+export const prStat = (tree, info) => git([...DIFF, '--stat=200', info.base, info.head], tree);
 export const diffBetween = (tree, from, to) => git([...DIFF, from, to], tree);
