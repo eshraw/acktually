@@ -1,19 +1,42 @@
 # Acktually
 
-Adds an **Explain** button to every file of a GitHub pull request. A click asks your local Claude Code or Codex why that file's change resolves the problem, and shows the answer in a side panel. Each pull request is one conversation, so the tool reads the PR once and keeps its context from file to file.
+**An Explain button on every file of a GitHub pull request.** Click it to learn why that file's change resolves the problem, or why it doesn't. The answer comes from your own Claude Code or Codex and opens next to the diff.
 
-This is a light prototype for personal use.
+![Acktually explaining two files of a sample pull request: click Explain, read why the change resolves the problem, ask a follow-up, then move to the next file](docs/demo.gif)
+
+*The pull request and answers in this demo are samples.*
+
+- **Built for reviewing file by file.** Every explanation covers the problem, what changed, why that resolves it, a verdict and what to check before approving.
+- **One conversation per pull request.** The tool reads the PR once and keeps the context from file to file, follow-ups included.
+- **Your own tools.** It runs the Claude Code or Codex already signed in on your computer. There is no Acktually account or server.
+
+This is an early prototype, so expect rough edges.
 
 ## Set up
 
-You need macOS or Linux, Node 20 or later, `git`, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), Chrome 121 or later or Firefox 127 or later, and at least one of Claude Code or Codex, up to date and signed in.
+You need:
 
-1. In this folder, run `npm start` and leave it running. It prints a token.
-2. Load the extension:
-   - **Chrome:** open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `extension` folder.
-   - **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it closes, so load it again after a restart. Installing it permanently needs a copy signed by Mozilla.
-3. Paste the token into the options page that opens.
-4. Open a pull request's **Files changed** tab and click **Explain** on a file.
+- macOS or Linux, with Node 20 or later and `git`
+- the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`
+- Claude Code or Codex, up to date and signed in
+- Chrome 121 or later, or Firefox 127 or later
+
+**1. Start the helper** and leave it running. It prints a token.
+
+```sh
+git clone https://github.com/eshraw/acktually.git
+cd acktually
+npm start
+```
+
+**2. Load the extension.**
+
+- **Chrome:** open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `extension` folder.
+- **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it closes, so load it again after a restart.
+
+**3. Paste the token** into the options page that opens.
+
+**4. Open a pull request's Files changed tab** and click **Explain** on a file.
 
 Pick Claude Code or Codex at the top of the panel. Each has its own conversation, so switching mid-review starts that tool from the beginning.
 
@@ -32,9 +55,12 @@ Pick Claude Code or Codex at the top of the panel. Each has its own conversation
 
 Everything is kept in `~/.acktually`: the token, the conversations' ids and answers, and a separate checkout per PR. Your own clones are not touched. Delete the folder to start fresh.
 
-## Safety
+## Safety and privacy
 
 A pull request can contain hostile code or text, so the tools get no write access and no web access. Claude Code runs with only its read and search tools, in restricted mode. Codex runs in its read-only sandbox, without your `config.toml`. Settings, hooks and MCP servers in the PR's repository are not loaded. The helper listens only on your computer and refuses requests without the token.
+
+- **What leaves your computer:** the PR text, linked issues, diff and any code the tool reads go to Anthropic or OpenAI through your own account, and count toward your usage. Nothing is posted to GitHub.
+- **Codex can read more than the PR:** its sandbox blocks edits, but it can still read other files on your computer. Prefer Claude Code for pull requests you don't trust.
 
 ## Options
 
@@ -56,3 +82,7 @@ Environment variables for `npm start`:
 ## Tests
 
 `npm test`
+
+## Licence
+
+[MIT](LICENSE). Acktually is not affiliated with GitHub, Anthropic or OpenAI.
