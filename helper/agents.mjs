@@ -20,6 +20,7 @@ export const agents = {
     try {
       out = JSON.parse(r.stdout);
     } catch {
+      if (/unknown option/.test(r.stderr)) throw new Error('This version of Claude Code is too old, or an option in ACKTUALLY_CLAUDE_ARGS is wrong. Update Claude Code and try again.');
       throw new Error(`Claude Code failed: ${(r.stderr || r.stdout).trim().slice(-600) || `exit code ${r.code}`}`);
     }
     if (out.is_error || !out.result) {
@@ -31,7 +32,8 @@ export const agents = {
   async codex({ prompt, session, cwd }) {
     const args = [
       'exec', '--sandbox', 'read-only', '-C', cwd,
-      '--ignore-user-config', '--ignore-rules', '--web-search', 'disabled',
+      '--ignore-user-config', '--ignore-rules',
+      '-c', 'web_search="disabled"', // The --web-search flag exists only in the newest versions.
       '--skip-git-repo-check', '--json',
       ...extra('ACKTUALLY_CODEX_ARGS'),
       ...(session ? ['resume', session] : []),
@@ -56,6 +58,9 @@ export function parseCodex({ code, stdout, stderr }, session) {
     if (e.type === 'item.completed' && e.item?.type === 'agent_message') answer = e.item.text;
     if (e.type === 'turn.failed') error = e.error?.message ?? 'the turn failed';
     if (e.type === 'error') error ??= e.message;
+  }
+  if (/unexpected argument/.test(stderr)) {
+    throw new Error('This version of Codex is too old, or an option in ACKTUALLY_CODEX_ARGS is wrong. Update Codex and try again.');
   }
   if (code !== 0 || !answer) {
     throw new Error(`Codex failed: ${error ?? (stderr.trim().slice(-600) || `exit code ${code}`)}`);

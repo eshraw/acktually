@@ -145,6 +145,7 @@ test('reads Codex events', () => {
   assert.deepEqual(parseCodex({ code: 0, stdout, stderr: '' }), { session: 't1', answer: 'hi' });
   const failed = lines(started, { type: 'turn.failed', error: { message: 'no quota' } });
   assert.throws(() => parseCodex({ code: 1, stdout: failed, stderr: '' }), /no quota/);
+  assert.throws(() => parseCodex({ code: 2, stdout: '', stderr: "error: unexpected argument '--x' found" }), /Update Codex/);
 });
 
 for (const format of ['sha1', 'sha256']) test(`checks out the PR head, follows new commits and leaves the source alone (${format})`, async (t) => {
