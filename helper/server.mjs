@@ -22,6 +22,10 @@ export function createServer({ reviews, token }) {
         return send(401, { error: 'Wrong token. Copy it again from the helper into the extension options.' });
       }
       const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && url.pathname === '/check') {
+        await reviews.check(url.searchParams.get('tool'));
+        return send(200, {});
+      }
       if (req.method === 'GET' && url.pathname === '/review') {
         const { entries } = await reviews.load(url.searchParams.get('pr'), url.searchParams.get('tool'));
         return send(200, { entries });
@@ -38,7 +42,7 @@ export function createServer({ reviews, token }) {
       }
       send(404, { error: 'Not found.' });
     } catch (e) {
-      send(400, { error: e.message });
+      send(400, { error: e.message, needsOptions: e.needsOptions });
     }
   });
 }

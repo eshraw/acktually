@@ -1,5 +1,6 @@
 const PR_FILES = /^\/([^/]+\/[^/]+)\/pull\/(\d+)\/(?:files|changes)(?:\/|$)/;
 const DIFF_ID = /^diff-([0-9a-f]{64})$/;
+const TOOLS = { claude: 'Claude Code', codex: 'Codex' };
 const send = (message) => chrome.runtime.sendMessage(message);
 
 function currentPr() {
@@ -70,7 +71,7 @@ const CSS = `
   header strong { flex: 1; }
   form { border-top: 1px solid var(--borderColor-default, #d1d9e0); align-items: end; }
   textarea { flex: 1; resize: vertical; min-height: 56px; }
-  button, select, textarea { font: inherit; color: inherit; background: var(--bgColor-muted, #f6f8fa); border: 1px solid var(--borderColor-default, #d1d9e0); border-radius: 6px; padding: 5px 10px; }
+  button, textarea { font: inherit; color: inherit; background: var(--bgColor-muted, #f6f8fa); border: 1px solid var(--borderColor-default, #d1d9e0); border-radius: 6px; padding: 5px 10px; }
   button { cursor: pointer; }
   main { flex: 1; overflow-y: auto; padding: 0 16px; }
   article { padding: 14px 0; border-bottom: 1px solid var(--borderColor-muted, #d1d9e0b3); overflow-wrap: anywhere; }
@@ -86,7 +87,7 @@ const CSS = `
 
 const panel = {
   pr: null,
-  tool: 'claude',
+  tool: undefined, // Chosen in the extension options. There is no default.
   file: undefined,
   entries: [],
   drawn: '',
@@ -98,21 +99,21 @@ const panel = {
     root.innerHTML = `<style>${CSS}</style>
       <aside aria-label="Acktually" hidden>
         <header><strong>Acktually</strong>
-          <select aria-label="Tool"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
+          <button type="button" id="tool" title="Change in the extension options"></button>
           <button type="button" id="close" aria-label="Close">✕</button></header>
         <main aria-live="polite"></main>
         <form><textarea aria-label="Follow-up question" required></textarea><button>Ask</button></form>
       </aside>`;
     this.aside = root.querySelector('aside');
     this.main = root.querySelector('main');
-    this.select = root.querySelector('select');
+    this.toolButton = root.querySelector('#tool');
     this.input = root.querySelector('textarea');
     root.querySelector('#close').addEventListener('click', () => this.close());
-    this.select.addEventListener('change', () => {
-      this.tool = this.select.value;
-      chrome.storage.local.set({ tool: this.tool });
-      this.entries = [];
-      this.refresh();
+    this.toolButton.addEventListener('click', () => send({ type: 'options' }));
+    chrome.storage.onChanged.addListener(({ tool }) => {
+      if (!tool) return;
+      this.setTool(tool.newValue);
+      if (!this.aside.hidden) this.refresh();
     });
     root.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -123,11 +124,16 @@ const panel = {
     for (const type of ['keydown', 'keyup', 'keypress']) this.host.addEventListener(type, (e) => e.stopPropagation());
   },
 
+  setTool(tool) {
+    this.tool = tool;
+    this.entries = []; // Each tool has its own conversation.
+    this.toolButton.textContent = TOOLS[tool] ?? 'Choose a tool';
+  },
+
   async open() {
     if (!this.host) {
       this.build();
-      const saved = await chrome.storage.local.get('tool');
-      this.select.value = this.tool = saved.tool ?? 'claude';
+      this.setTool((await chrome.storage.local.get('tool')).tool);
     }
     // GitHub replaces the page body when it navigates.
     if (!this.host.isConnected) document.body.append(this.host);
@@ -153,6 +159,10 @@ const panel = {
 
   async ask(body) {
     const { pr, tool } = this;
+    if (!tool) {
+      this.draw({ error: 'Choose Claude Code or Codex in the extension options first.', needsOptions: true });
+      return false;
+    }
     this.draw({ note: 'Checking the pull request…' });
     const r = await send({ path: '/ask', body: { pr, tool, ...body } });
     if (r.error) {
@@ -166,6 +176,7 @@ const panel = {
   async refresh(scrollTo) {
     clearTimeout(this.timer);
     const { pr, tool } = this;
+    if (!tool) return;
     const r = await send({ path: `/review?${new URLSearchParams({ pr, tool })}` });
     if (pr !== this.pr || tool !== this.tool) return; // The reviewer moved on meanwhile.
     if (r.entries) this.entries = r.entries;

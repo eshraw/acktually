@@ -34,11 +34,11 @@ npm start
 - **Chrome:** open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `extension` folder.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it closes, so load it again after a restart.
 
-**3. Paste the token** into the options page that opens.
+**3. Paste the token** into the options page that opens, and choose Claude Code or Codex.
 
 **4. Open a pull request's Files changed tab** and click **Explain** on a file.
 
-Pick Claude Code or Codex at the top of the panel. Each has its own conversation, so switching mid-review starts that tool from the beginning.
+To change the tool later, click its name at the top of the panel. Each has its own conversation, so switching mid-review starts that tool from the beginning.
 
 ## How it works
 
