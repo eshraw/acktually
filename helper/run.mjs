@@ -16,7 +16,7 @@ export function run(cmd, args, { cwd, input, timeout = 120_000 } = {}) {
     child.stdin.on('error', () => {}); // The program may exit before reading its input.
     child.on('error', (e) => {
       clearTimeout(timer);
-      reject(e.code === 'ENOENT' ? new Error(`"${cmd}" was not found. Is it installed and on your PATH?`) : e);
+      reject(e.code === 'ENOENT' ? Object.assign(new Error(`"${cmd}" was not found. Is it installed and on your PATH?`), { code: e.code }) : e);
     });
     child.on('close', (code) => {
       clearTimeout(timer);

@@ -63,5 +63,19 @@ export function parseCodex({ code, stdout, stderr }, session) {
   return { session, answer };
 }
 
+const NAMES = { claude: 'Claude Code', codex: 'Codex' };
+
+/** Fail early and clearly when the chosen tool is not on this computer. */
+export async function checkInstalled(tool, { runner = run } = {}) {
+  if (!Object.hasOwn(NAMES, tool)) throw new Error('Unknown tool.');
+  try {
+    await runner(tool, ['--version'], { timeout: 20_000 });
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+    const other = NAMES[tool === 'claude' ? 'codex' : 'claude'];
+    throw Object.assign(new Error(`${NAMES[tool]} was not found on this computer. Install it, or choose ${other} in the extension options.`), { needsOptions: true });
+  }
+}
+
 /** True when a saved conversation no longer exists on this computer. */
 export const sessionIsGone = (e) => /no (conversation|session|thread|rollout)\b.*\bfound/i.test(e.message);

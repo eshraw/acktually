@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { agents as realAgents, sessionIsGone } from './agents.mjs';
+import { agents as realAgents, checkInstalled, sessionIsGone } from './agents.mjs';
 import * as realGithub from './github.mjs';
 
 const FULL_DIFF_LIMIT = 150_000;
@@ -16,8 +16,8 @@ export class Reviews {
   #states = new Map();
   #queues = new Map();
 
-  constructor({ home, agents = realAgents, github = realGithub }) {
-    Object.assign(this, { home, agents, github });
+  constructor({ home, agents = realAgents, github = realGithub, check = checkInstalled }) {
+    Object.assign(this, { home, agents, github, check });
   }
 
   async load(prText, tool) {
@@ -54,6 +54,7 @@ export class Reviews {
   async ask({ pr: prText, tool, file, question }) {
     if (!file && !question) throw new Error('Nothing to ask.');
     const state = await this.load(prText, tool);
+    await this.check(tool); // Before anything is fetched for a tool that cannot answer.
     const info = await this.github.fetchPr(state.pr);
     if (!question) {
       const same = state.entries.findLast((e) => e.file === file && !e.question && e.head === info.head && e.status !== 'error');

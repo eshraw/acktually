@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { parseCodex } from '../helper/agents.mjs';
+import { checkInstalled, parseCodex } from '../helper/agents.mjs';
 import { closingIssues, parsePr, prDiff, prepareWorktree } from '../helper/github.mjs';
 import { Reviews } from '../helper/review.mjs';
 import { createServer } from '../helper/server.mjs';
@@ -12,7 +12,7 @@ import { createServer } from '../helper/server.mjs';
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'acktually-'));
 const PR = 'me/app/7';
 
-function setup({ home = tmp(), agent, diff = 'THE DIFF' } = {}) {
+function setup({ home = tmp(), agent, diff = 'THE DIFF', check = async () => {} } = {}) {
   const calls = [];
   const info = { title: 'Fix login', body: 'Fixes #3', head: 'aaa', base: 'base' };
   const github = {
@@ -28,7 +28,7 @@ function setup({ home = tmp(), agent, diff = 'THE DIFF' } = {}) {
     calls.push(call);
     return (await agent?.(call, calls.length)) ?? { session: call.session ?? 's1', answer: `answer ${calls.length}` };
   };
-  const reviews = new Reviews({ home, github, agents: { claude: fake, codex: fake } });
+  const reviews = new Reviews({ home, github, check, agents: { claude: fake, codex: fake } });
   const ask = async (body, tool = 'claude') => {
     const id = await reviews.ask({ pr: PR, tool, ...body });
     for (;;) {
@@ -124,6 +124,18 @@ test('PR names and closing keywords', () => {
   for (const bad of ['me/../7', 'me/app/0', 'me/app/7/x', '-', null]) assert.throws(() => parsePr(bad));
   const refs = closingIssues('Fixes #1, closes o/r#2. Resolves https://github.com/x/y/issues/3. See #4', { owner: 'me', repo: 'app' });
   assert.deepEqual(refs.map(([r]) => r), ['me/app#1', 'o/r#2', 'x/y#3']);
+});
+
+test('a missing tool is reported before anything is read', async () => {
+  const runner = async () => {
+    throw Object.assign(new Error('x'), { code: 'ENOENT' });
+  };
+  const check = (tool) => checkInstalled(tool, { runner });
+  const { calls, reviews } = setup({ check });
+  reviews.github.fetchPr = () => assert.fail('the PR was read');
+  await assert.rejects(reviews.ask({ pr: PR, tool: 'claude', file: 'a.js' }), (e) => /Claude Code was not found.*choose Codex/.test(e.message) && e.needsOptions);
+  assert.equal(calls.length, 0);
+  assert.equal((await reviews.load(PR, 'claude')).entries.length, 0);
 });
 
 test('reads Codex events', () => {
